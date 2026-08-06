@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Assovio;
 use Illuminate\Http\Request;
 
 class BemTeViController extends Controller
@@ -11,14 +12,12 @@ class BemTeViController extends Controller
      */
     public function index()
     {
-        $assovios = [
-            [
-                "author" => "Lucas",
-                "content" => "Hello whole new world",
-                "title" => "Hello World!"
-            ]
-        ];
-        return view("home", ["assovios" => $assovios]);
+        $assovios = Assovio::with('user')
+            ->latest()
+            ->take(50)
+            ->get();
+
+        return view('home', ['assovios' => $assovios]);
     }
 
     /**
@@ -34,7 +33,21 @@ class BemTeViController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        // Validating the requets
+        $validated = $request->validate([
+            'message' => 'required|string|max:255',
+        ], [
+            'message.required' => 'An assovio must not be empty!',
+            'message.max' => 'Assovios must be 255 charecters long or less',
+        ]);
+
+        // Then creates the assovio with the Model
+        auth()->user()->assovios()->create($validated);
+
+        // Send a notification job
+        // SendNotificationJob::dispatch($vlidated)->onQueue('assovios_notification');
+
+        return redirect('/')->with('success', 'Assoviou!');
     }
 
     /**
@@ -48,24 +61,43 @@ class BemTeViController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(string $id)
+    public function edit(Assovio $assovio)
     {
         //
+        $this->authorize('update', $assovio);
+
+        return view('assovios.edit', compact('assovio'));
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function update(Request $request, Assovio $assovio)
     {
-        //
+
+        $this->authorize('update', $assovio);
+        // Validating the requets
+        $validated = $request->validate([
+            'message' => 'required|string|max:255',
+        ], [
+            'message.required' => 'An assovio must not be empty!',
+            'message.max' => 'Assovios must be 255 charecters long or less',
+        ]);
+
+        // Then updates the determiate assovio with the Model
+        $assovio->update($validated);
+
+        return redirect('/')->with('success', 'Your assovio has been updated!');
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Assovio $assovio)
     {
-        //
+        $this->authorize('delete', $assovio);
+        $assovio->delete();
+
+        return redirect('/')->with('success', 'Your assovio has been deleted!');
     }
 }
